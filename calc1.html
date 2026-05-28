@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculator</title>
+    <script>
+        const calculatorState = {
+            displayValue: "0",
+            storedValue: null,
+            pendingOperator: null,
+            waitingForOperand: false,
+            memoryValue: 0,
+            lastOperand: null
+        };
+
+        function formatNumber(value) {
+            if (!Number.isFinite(value)) {
+                return "Error";
+            }
+
+            const rounded = Number(value.toFixed(12));
+            return String(rounded);
+        }
+
+        function renderDisplay() {
+            const displays = document.querySelectorAll(".display2");
+
+            displays.forEach(function(display) {
+                display.textContent = calculatorState.displayValue;
+            });
+        }
+
+        function getDisplayNumber() {
+            return Number(calculatorState.displayValue);
+        }
+
+        function setDisplayValue(value) {
+            calculatorState.displayValue = formatNumber(value);
+            renderDisplay();
+        }
+
+        function resetAll() {
+            calculatorState.displayValue = "0";
+            calculatorState.storedValue = null;
+            calculatorState.pendingOperator = null;
+            calculatorState.waitingForOperand = false;
+            calculatorState.lastOperand = null;
+            renderDisplay();
+        }
+
+        function inputDigit(num) {
+            if (calculatorState.displayValue === "Error") {
+                resetAll();
+            }
+
+            if (calculatorState.waitingForOperand) {
+                calculatorState.displayValue = String(num);
+                calculatorState.waitingForOperand = false;
+            } else if (calculatorState.displayValue === "0") {
+                calculatorState.displayValue = String(num);
+            } else {
+                calculatorState.displayValue += String(num);
+            }
+
+            renderDisplay();
+        }
+
+        function inputDecimal() {
+            if (calculatorState.displayValue === "Error") {
+                resetAll();
+            }
+
+            if (calculatorState.waitingForOperand) {
+                calculatorState.displayValue = "0.";
+                calculatorState.waitingForOperand = false;
+            } else if (!calculatorState.displayValue.includes(".")) {
+                calculatorState.displayValue += ".";
+            }
+
+            renderDisplay();
+        }
+
+        function performCalculation(left, right, operator) {
+            if (operator === "+") {
+                return left + right;
+            }
+
+            if (operator === "-") {
+                return left - right;
+            }
+
+            if (operator === "*") {
+                return left * right;
+            }
+
+            if (operator === "/") {
+                return right === 0 ? Infinity : left / right;
+            }
+
+            if (operator === "^") {
+                return Math.pow(left, right);
+            }
+
+            return right;
+        }
+
+        function handleOperator(nextOperator) {
+            if (calculatorState.displayValue === "Error") {
+                return;
+            }
+
+            const inputValue = getDisplayNumber();
+
+            if (calculatorState.pendingOperator && !calculatorState.waitingForOperand) {
+                const result = performCalculation(
+                    calculatorState.storedValue,
+                    inputValue,
+                    calculatorState.pendingOperator
+                );
+
+                setDisplayValue(result);
+                calculatorState.storedValue = Number(calculatorState.displayValue);
+                calculatorState.lastOperand = inputValue;
+            } else if (calculatorState.storedValue === null || !calculatorState.pendingOperator) {
+                calculatorState.storedValue = inputValue;
+            }
+
+            calculatorState.pendingOperator = nextOperator;
+            calculatorState.waitingForOperand = true;
+        }
+
+        function calculateResult() {
+            if (calculatorState.displayValue === "Error" || !calculatorState.pendingOperator) {
+                return;
+            }
+
+            let operand;
+
+            if (calculatorState.waitingForOperand) {
+                operand = calculatorState.lastOperand !== null
+                    ? calculatorState.lastOperand
+                    : calculatorState.storedValue;
+            } else {
+                operand = getDisplayNumber();
+                calculatorState.lastOperand = operand;
+            }
+
+            const result = performCalculation(
+                calculatorState.storedValue,
+                operand,
+                calculatorState.pendingOperator
+            );
+
+            setDisplayValue(result);
+            calculatorState.storedValue = Number(calculatorState.displayValue);
+            calculatorState.waitingForOperand = true;
+        }
+
+        function clearEntry() {
+            calculatorState.displayValue = "0";
+            calculatorState.waitingForOperand = true;
+            renderDisplay();
+        }
+
+        function toggleSign() {
+            if (calculatorState.displayValue === "0" || calculatorState.displayValue === "Error") {
+                return;
+            }
+
+            setDisplayValue(-getDisplayNumber());
+            calculatorState.waitingForOperand = false;
+        }
+
+        function applyPercent() {
+            if (calculatorState.displayValue === "Error") {
+                return;
+            }
+
+            const currentValue = getDisplayNumber();
+            let percentValue = currentValue / 100;
+
+            if (
+                calculatorState.pendingOperator &&
+                calculatorState.storedValue !== null &&
+                (calculatorState.pendingOperator === "+" || calculatorState.pendingOperator === "-")
+            ) {
+                percentValue = calculatorState.storedValue * currentValue / 100;
+            }
+
+            setDisplayValue(percentValue);
+            calculatorState.waitingForOperand = false;
+        }
+
+        function squareRoot() {
+            const currentValue = getDisplayNumber();
+
+            if (currentValue < 0) {
+                calculatorState.displayValue = "Error";
+                renderDisplay();
+                return;
+            }
+
+            setDisplayValue(Math.sqrt(currentValue));
+            calculatorState.waitingForOperand = true;
+        }
+
+        function inputPi() {
+            setDisplayValue(Math.PI);
+            calculatorState.waitingForOperand = true;
+        }
+
+        function roundDisplay(digits) {
+            const factor = Math.pow(10, digits);
+            const roundedValue = Math.round(getDisplayNumber() * factor) / factor;
+
+            setDisplayValue(roundedValue);
+            calculatorState.waitingForOperand = true;
+        }
+
+        function memoryClear() {
+            calculatorState.memoryValue = 0;
+        }
+
+        function memoryRecall() {
+            setDisplayValue(calculatorState.memoryValue);
+            calculatorState.waitingForOperand = true;
+        }
+
+        function memoryPlus() {
+            calculatorState.memoryValue += getDisplayNumber();
+        }
+
+        function memoryMinus() {
+            calculatorState.memoryValue -= getDisplayNumber();
+        }
+
+        function deleteLast() {
+            if (calculatorState.waitingForOperand || calculatorState.displayValue === "Error") {
+                return;
+            }
+
+            if (calculatorState.displayValue.length <= 1 || calculatorState.displayValue === "-") {
+                calculatorState.displayValue = "0";
+            } else {
+                calculatorState.displayValue = calculatorState.displayValue.slice(0, -1);
+            }
+
+            renderDisplay();
+        }
+
+        function handleKeydown(event) {
+            if (event.key >= "0" && event.key <= "9") {
+                inputDigit(event.key);
+                return;
+            }
+
+            if (event.key === ".") {
+                inputDecimal();
+                return;
+            }
+
+            if (event.key === "+") {
+                handleOperator("+");
+                return;
+            }
+
+            if (event.key === "-") {
+                handleOperator("-");
+                return;
+            }
+
+            if (event.key === "*") {
+                handleOperator("*");
+                return;
+            }
+
+            if (event.key === "/") {
+                event.preventDefault();
+                handleOperator("/");
+                return;
+            }
+
+            if (event.key === "Enter" || event.key === "=") {
+                event.preventDefault();
+                calculateResult();
+                return;
+            }
+
+            if (event.key === "Backspace") {
+                event.preventDefault();
+                deleteLast();
+                return;
+            }
+
+            if (event.key === "Escape") {
+                resetAll();
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", function() {
+            renderDisplay();
+            document.addEventListener("keydown", handleKeydown);
+        });
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background-color: #f5f5f5;
+            font-family: "Trebuchet MS", sans-serif;
+        }
+
+        @media (max-width:540px) {
+            div.empty { display: none; }
+            div.vertical { display: block; }
+            div.horizontal { display: none; }
+        }
+
+        @media (max-width:360px) {
+            div.empty { display: block; }
+            div.vertical { display: none; }
+            div.horizontal { display: none; }
+        }
+
+        @media (min-width:541px) {
+            div.empty { display: none; }
+            div.vertical { display: none; }
+            div.horizontal { display: block; }
+        }
+
+        .empty {
+            width: 320px;
+            margin: 40px auto;
+            padding: 24px;
+            border: 1px solid #bcbcbc;
+            border-radius: 8px;
+            background-color: #ffffff;
+            text-align: center;
+            font-size: 24px;
+        }
+
+        .vertical,
+        .horizontal {
+            margin: 24px auto;
+            padding: 18px;
+            border: 1px solid #bcbcbc;
+            border-radius: 6px;
+            background-color: #efefef;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+
+        .vertical {
+            width: 360px;
+        }
+
+        .horizontal {
+            width: 540px;
+        }
+
+        #display-vertical,
+        #display-horizontal,
+        .display2 {
+            display: block;
+            width: 100%;
+            padding: 12px 10px;
+            border: 2px solid #d0d0d0;
+            background-color: #ffffff;
+            color: #1f3d63;
+            font-size: 28px;
+            text-align: right;
+        }
+
+        .result {
+            text-align: right;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 4px;
+        }
+
+        td {
+            padding: 0;
+        }
+
+        button {
+            width: 100%;
+            height: 64px;
+            border: 1px solid #d3d3d3;
+            background-color: #ffffff;
+            color: #111111;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            filter: brightness(0.96);
+        }
+
+        .ghost {
+            background-color: #dddddd;
+            color: #666666;
+        }
+
+        .func {
+            background-color: #dddddd;
+            color: #425a78;
+            font-weight: normal;
+        }
+
+        .op {
+            background-color: #ffc80a;
+        }
+
+        .logo-link {
+            margin: 10px 0 12px;
+            text-align: center;
+            font-size: 14px;
+            font-style: italic;
+        }
+
+        .logo {
+            text-align: right;
+            font-size: 13px;
+            font-weight: bold;
+            font-family: Georgia, serif;
+            letter-spacing: 0.5px;
+        }
+
+        .logo .point {
+            color: #4c1807;
+        }
+
+        .vertical .logo,
+        .vertical .logo-link {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="empty"><p>표시할수 없음.</p></div>
+
+    <div class="vertical">
+        <table width="360" height="660" border="1">
+            <tr><td class="result" align="right"><span class="display2">0</span></td></tr>
+            <tr>
+                <td>
+                    <table>
+                        <tr>
+                            <td><button class="func" onclick="memoryClear()">mc</button></td>
+                            <td><button class="func" onclick="memoryRecall()">mr</button></td>
+                            <td><button class="func" onclick="memoryMinus()">m-</button></td>
+                            <td><button class="func" onclick="memoryPlus()">m+</button></td>
+                        </tr>
+                        <tr>
+                            <td><button class="func" onclick="resetAll()">AC</button></td>
+                            <td><button class="func" onclick="squareRoot()">√x</button></td>
+                            <td><button class="func" onclick="applyPercent()">%</button></td>
+                            <td><button class="op" onclick="handleOperator('/')">÷</button></td>
+                        </tr>
+                        <tr>
+                            <td><button onclick="inputDigit(7)">7</button></td>
+                            <td><button onclick="inputDigit(8)">8</button></td>
+                            <td><button onclick="inputDigit(9)">9</button></td>
+                            <td><button class="op" onclick="handleOperator('*')">×</button></td>
+                        </tr>
+                        <tr>
+                            <td><button onclick="inputDigit(4)">4</button></td>
+                            <td><button onclick="inputDigit(5)">5</button></td>
+                            <td><button onclick="inputDigit(6)">6</button></td>
+                            <td><button class="op" onclick="handleOperator('-')">−</button></td>
+                        </tr>
+                        <tr>
+                            <td><button onclick="inputDigit(1)">1</button></td>
+                            <td><button onclick="inputDigit(2)">2</button></td>
+                            <td><button onclick="inputDigit(3)">3</button></td>
+                            <td><button class="op" onclick="handleOperator('+')">+</button></td>
+                        </tr>
+                        <tr>
+                            <td><button onclick="inputDigit(0)">0</button></td>
+                            <td><button onclick="inputDecimal()">.</button></td>
+                            <td><button onclick="toggleSign()">+/-</button></td>
+                            <td><button class="op" onclick="calculateResult()">=</button></td>
+                        </tr>
+                        <tr>
+                            <td><button class="func" onclick="inputPi()">π</button></td>
+                            <td><button class="func" onclick="handleOperator('^')">x^y</button></td>
+                            <td><button class="func" onclick="roundDisplay(2)">R2</button></td>
+                            <td><button class="func" onclick="roundDisplay(0)">R0</button></td>
+                        </tr>
+                        <tr>
+                            <td><button class="func" onclick="clearEntry()">CE</button></td>
+                            <td><button class="ghost" onclick="deleteLast()">⌫</button></td>
+                            <td><button class="ghost">&nbsp;</button></td>
+                            <td><button class="ghost">&nbsp;</button></td>
+                        </tr>
+                    </table>
+                    <p class="logo-link"><a href="#">Get a Widget for this Calculator</a></p>
+                    <p class="logo">20233109 <span class="point">지민</span></p>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="horizontal">
+        <table width="540" height="480" border="1">
+            <tr><td colspan="7" class="result" align="right"><span class="display2">0</span></td></tr>
+            <tr>
+                <td><button class="func" onclick="memoryClear()">mc</button></td>
+                <td><button class="func" onclick="memoryRecall()">mr</button></td>
+                <td><button onclick="inputDigit(7)">7</button></td>
+                <td><button onclick="inputDigit(8)">8</button></td>
+                <td><button onclick="inputDigit(9)">9</button></td>
+                <td><button class="op" onclick="handleOperator('/')">÷</button></td>
+                <td><button class="func" onclick="roundDisplay(2)">R2</button></td>
+            </tr>
+            <tr>
+                <td><button class="func" onclick="memoryMinus()">m-</button></td>
+                <td><button class="func" onclick="memoryPlus()">m+</button></td>
+                <td><button onclick="inputDigit(4)">4</button></td>
+                <td><button onclick="inputDigit(5)">5</button></td>
+                <td><button onclick="inputDigit(6)">6</button></td>
+                <td><button class="op" onclick="handleOperator('*')">×</button></td>
+                <td><button class="func" onclick="roundDisplay(0)">R0</button></td>
+            </tr>
+            <tr>
+                <td><button class="func" onclick="inputPi()">π</button></td>
+                <td><button class="func" onclick="handleOperator('^')">x^y</button></td>
+                <td><button onclick="inputDigit(1)">1</button></td>
+                <td><button onclick="inputDigit(2)">2</button></td>
+                <td><button onclick="inputDigit(3)">3</button></td>
+                <td><button class="op" onclick="handleOperator('-')">−</button></td>
+                <td><button class="func" onclick="clearEntry()">CE</button></td>
+            </tr>
+            <tr>
+                <td><button class="func" onclick="resetAll()">AC</button></td>
+                <td><button class="func" onclick="squareRoot()">√x</button></td>
+                <td><button onclick="inputDigit(0)">0</button></td>
+                <td><button onclick="inputDecimal()">.</button></td>
+                <td><button onclick="toggleSign()">+/-</button></td>
+                <td><button class="op" onclick="handleOperator('+')">+</button></td>
+                <td><button class="op" onclick="calculateResult()">=</button></td>
+            </tr>
+            <tr>
+                <td><button class="func" onclick="applyPercent()">%</button></td>
+                <td><button class="ghost" onclick="deleteLast()">⌫</button></td>
+                <td><button class="ghost">&nbsp;</button></td>
+                <td><button class="ghost">&nbsp;</button></td>
+                <td><button class="ghost">&nbsp;</button></td>
+                <td><button class="ghost">&nbsp;</button></td>
+                <td><button class="ghost">&nbsp;</button></td>
+            </tr>
+            <tr>
+                <td colspan="7">
+                    <p class="logo-link"><a href="#">Get a Widget for this Calculator</a></p>
+                    <p class="logo">20233109 <span class="point">지민</span></p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>
